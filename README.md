@@ -11,6 +11,10 @@
 
 [Install](#install) · [Try it](#try-it-in-1-minute) · [Use it on your app](#use-it-on-your-app) · [Reading the results](#reading-the-results) · [Common problems](#common-problems) · [Docs](#everything-else)
 
+![Twin demo](assets/demo.gif)
+
+*Twin runs the same app on two instances: the broken one loses a login on the second copy (exit 1), the fixed one passes every check (exit 0).*
+
 </div>
 
 ## What is Twin?

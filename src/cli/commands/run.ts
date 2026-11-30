@@ -323,9 +323,10 @@ export async function runCommand(options: RunOptions, baseLogger: Logger): Promi
       ],
       path.delimiter
     ).filter((p) => !declaredShared.some((root) => isWithin(p.path, root, path.sep, process.platform === "win32")));
-    for (const { key, path: localPath } of envPaths) {
+    for (const { key } of envPaths) {
+      // The name only: the value is a path that can hold a user name, and this line reaches CI logs.
       logger.info(
-        `note: ${key} is a path on this machine (${localPath}) - both instances share it here, but two servers or containers wouldn't. If it really is shared storage in production, list it in "sharedPaths" in twin.config.json`
+        `note: ${key} is a path on this machine - both instances share it here, but two servers or containers wouldn't. If it really is shared storage in production, list it in "sharedPaths" in twin.config.json`
       );
     }
     const sharedDiskPlan = {

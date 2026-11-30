@@ -42,6 +42,10 @@ shift between minor versions.
 - The GitHub Action and this repository's workflows pin every action they use to a
   commit, and check out without keeping the token. The release workflow's npm publishing
   identity is now held by the publishing job alone.
+- The note that a variable is "a path on this machine" no longer prints the variable's
+  value, only its name. The value is a path, which can hold a user name, and the note is
+  printed on every run, so it reached CI logs. `--env` given without a `KEY=` no longer
+  echoes back what was typed, which may have been a secret.
 
 ### Added
 

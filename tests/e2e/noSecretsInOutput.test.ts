@@ -53,11 +53,11 @@ async function filesUnder(dir: string): Promise<string[]> {
   return entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-function twin(args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
+function twin(args: string[], extraEnv: Record<string, string> = {}): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["--import", "tsx", CLI, ...args], {
       cwd: REPO,
-      env: { ...process.env, NO_COLOR: "1", TWIN_DEBUG: "1" },
+      env: { ...process.env, NO_COLOR: "1", TWIN_DEBUG: "1", ...extraEnv },
       windowsHide: true
     });
     let stdout = "";
@@ -101,7 +101,10 @@ describe("secrets the user hands Twin", () => {
     );
   }
 
-  async function expectNoSecretAnywhere(result: { stdout: string; stderr: string }): Promise<void> {
+  async function expectNoSecretAnywhere(
+    result: { stdout: string; stderr: string },
+    secrets: Record<string, string> = SECRETS
+  ): Promise<void> {
     const files = await filesUnder(path.join(projectDir, ".twin"));
     expect(files.some((file) => file.endsWith(".log"))).toBe(true);
     const places = [
@@ -110,7 +113,7 @@ describe("secrets the user hands Twin", () => {
       ...(await Promise.all(files.map(async (file) => ({ name: path.relative(projectDir, file), text: await readFile(file, "utf8") }))))
     ];
     const leaks = places.flatMap(({ name, text }) =>
-      Object.entries(SECRETS)
+      Object.entries(secrets)
         .filter(([, secret]) => text.includes(secret))
         .map(([from]) => `${from} secret in ${name}`)
     );
@@ -151,5 +154,46 @@ describe("secrets the user hands Twin", () => {
     expect(result.code, result.stdout + result.stderr).not.toBe(0);
     expect(result.stderr).toContain("E_BOOT");
     await expectNoSecretAnywhere(result);
+  }, 120_000);
+
+  // The "is a path on this machine" note names the variable, never its value: a
+  // path holds a user name, and this line reaches CI logs on every run. Names
+  // may appear; the values - in a .env file, in the shell, and a token and a
+  // database URL beside them - may not appear anywhere Twin writes.
+  it("names a machine-local path variable without printing its value", async () => {
+    await project();
+    const canaries = {
+      dotEnvPath: "C:\\Users\\canary-user\\secret-folder",
+      shellPath: "/home/canary-shell-user/secret-uploads",
+      token: "sk-canary-1234567890abcdef",
+      databaseUrl: "postgres://canary:canarypass@localhost/db",
+      databasePassword: "canarypass"
+    };
+    await writeFile(
+      path.join(projectDir, ".env"),
+      [
+        `TWIN_CANARY_DOTENV_PATH=${canaries.dotEnvPath}`,
+        `TWIN_CANARY_TOKEN=${canaries.token}`,
+        `TWIN_CANARY_DATABASE_URL=${canaries.databaseUrl}`
+      ].join("\n"),
+      "utf8"
+    );
+
+    const result = await twin(["run", "--project", projectDir, "--start", "node server.js"], {
+      TWIN_CANARY_UPLOAD_DIR: canaries.shellPath
+    });
+
+    expect(result.code, result.stdout + result.stderr).toBe(0);
+    // Not vacuous: both notes are printed, each with its variable's name.
+    expect(result.stdout).toContain("note: TWIN_CANARY_DOTENV_PATH is a path on this machine");
+    expect(result.stdout).toContain("note: TWIN_CANARY_UPLOAD_DIR is a path on this machine");
+    await expectNoSecretAnywhere(result, {
+      "user name in the .env path": "canary-user",
+      "the .env path": "secret-folder",
+      "user name in the shell path": "canary-shell-user",
+      "the shell path": "secret-uploads",
+      "the token": "sk-canary",
+      "the database password": canaries.databasePassword
+    });
   }, 120_000);
 });

@@ -105,7 +105,8 @@ function parseEnvFlag(value: string, previous: Record<string, string>): Record<s
     // InvalidArgumentError, not Error: commander catches this one and prints
     // the usage error with the flag's name, where a plain Error escapes as an
     // unhandled rejection with a stack trace over a typo.
-    throw new InvalidArgumentError(`--env expects KEY=VALUE, got "${value}"`);
+    // Not echoed back: what was typed may be a secret missing its KEY=.
+    throw new InvalidArgumentError("--env expects KEY=VALUE");
   }
   return { ...previous, [value.slice(0, eq)]: value.slice(eq + 1) };
 }

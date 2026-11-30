@@ -7,6 +7,8 @@ shift between minor versions.
 
 ## [Unreleased]
 
+## [0.1.1] - TBD
+
 ### Security
 
 - `twin clean` no longer acts on a process record that no instance Twin started could
@@ -41,8 +43,27 @@ shift between minor versions.
   commit, and check out without keeping the token. The release workflow's npm publishing
   identity is now held by the publishing job alone.
 
+### Added
+
+- Every instance gets `HOST=127.0.0.1` and `BIND_ADDRESS=127.0.0.1` in its environment
+  unless you set them yourself (in your shell, a `.env` file, twin.config.json `"env"` or
+  `--env`), so an app that reads its listen address from either listens only on this
+  machine. Twin only ever connects over `127.0.0.1`.
+
 ### Changed
 
+- The note that the scenario writes real records to the app's database, which Twin doesn't
+  remove, only appears when the app has a database configured: an env var named for one
+  (`DATABASE_URL`, `DB_HOST`, `REDIS_URL`, ...) or a connection string in the env or the
+  code, and not when it points under `{{shared}}`, the throwaway directory Twin creates and
+  removes itself. It names that setting. It used to appear on every run without a `setup`,
+  database or not.
+- Releases are published through npm trusted publishing (OIDC) from the release workflow,
+  still with provenance. The workflow no longer uses an npm token.
+- Every example app listens on `127.0.0.1` only. The Go and Node ones listened on every
+  interface, and a test now fails if any example does.
+- Docs: a Troubleshooting row for the Windows Firewall prompt (harmless, and Cancel is
+  fine), and sections on listening on `127.0.0.1` and on how Go apps are compiled.
 - README rewritten for someone new to Twin: what it is in two sentences, install, a
   one-minute try on a bundled example with its real output, step-by-step use on your own
   app, what each result label and exit code means, and the common problems. The full
@@ -54,6 +75,18 @@ shift between minor versions.
 
 ### Fixed
 
+- On Windows, running Twin against a Go app brought up Windows Firewall's "Do you want to
+  allow public and private networks to access this app?" for every instance (control, A, B)
+  on every run. Twin started Go apps with `go run .`, which links a new executable into a
+  new temp folder each time, and the firewall asks about each new executable that listens
+  on the network. Every answer also left firewall rules behind for a path that was already
+  gone, and every `go run` Twin stopped left its temp build folder behind too (one machine
+  had 917 of them, 4.7 GB). Twin now compiles a Go app once per run, with
+  `go build -o <cache>/twin/bin/<hash of the project path>/<folder name>`, and starts every
+  instance from that executable. The path is the same on every run of a project, so an app
+  that does listen on the network is asked about once, ever. The compile still happens
+  outside every boot timeout. A start command of your own, or a `build`, turns it off.
+
 Found by running Twin against a real FastAPI app:
 
 - A step with no `check:` that passed on a single instance but failed across two was
@@ -63,9 +96,6 @@ Found by running Twin against a real FastAPI app:
   that fails on a single instance too, or gets no answer at all, is still a scenario error,
   and one that fails only after a check already caught a bug counts as that bug's
   consequence rather than a second bug.
-- Every run said "the app is configured with a database ... Twin does not remove them"
-  even when `DATABASE_URL` pointed under `{{shared}}`, the throwaway directory Twin
-  creates and removes itself.
 - A Python virtualenv not named `.venv` or `venv` (`.venv-backend`, say) was copied
   into every instance's workspace and read by the safety scan and the tracer. Any
   folder with a `pyvenv.cfg` is now shared like `.venv` and skipped by every scan.
@@ -108,43 +138,6 @@ Found in the pre-release audit:
 - The starter `scenario.yaml` from `twin init` sent you to `docs/scenario.schema.json`,
   a path in Twin's own repository rather than your project. It now links to the
   scenario guide online.
-
-## [0.1.1] - 2026-10-18
-
-### Fixed
-
-- On Windows, running Twin against a Go app brought up Windows Firewall's "Do you want to
-  allow public and private networks to access this app?" for every instance (control, A, B)
-  on every run. Twin started Go apps with `go run .`, which links a new executable into a
-  new temp folder each time, and the firewall asks about each new executable that listens
-  on the network. Every answer also left firewall rules behind for a path that was already
-  gone, and every `go run` Twin stopped left its temp build folder behind too (one machine
-  had 917 of them, 4.7 GB). Twin now compiles a Go app once per run, with
-  `go build -o <cache>/twin/bin/<hash of the project path>/<folder name>`, and starts every
-  instance from that executable. The path is the same on every run of a project, so an app
-  that does listen on the network is asked about once, ever. The compile still happens
-  outside every boot timeout. A start command of your own, or a `build`, turns it off.
-
-### Added
-
-- Every instance gets `HOST=127.0.0.1` and `BIND_ADDRESS=127.0.0.1` in its environment
-  unless you set them yourself (in your shell, a `.env` file, twin.config.json `"env"` or
-  `--env`), so an app that reads its listen address from either listens only on this
-  machine. Twin only ever connects over `127.0.0.1`.
-
-### Changed
-
-- The note that the scenario writes real records to the app's database, which Twin doesn't
-  remove, only appears when the app has a database configured: an env var named for one
-  (`DATABASE_URL`, `DB_HOST`, `REDIS_URL`, ...) or a connection string in the env or the
-  code. It names that setting. It used to appear on every run without a `setup`, database
-  or not.
-- Releases are published through npm trusted publishing (OIDC) from the release workflow,
-  still with provenance. The workflow no longer uses an npm token.
-- Every example app listens on `127.0.0.1` only. The Go and Node ones listened on every
-  interface, and a test now fails if any example does.
-- README: a Troubleshooting row for the Windows Firewall prompt (harmless, and Cancel is
-  fine), and sections on listening on `127.0.0.1` and on how Go apps are compiled.
 
 ## [0.1.0] - 2026-10-18
 

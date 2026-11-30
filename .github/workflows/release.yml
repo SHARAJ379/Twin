@@ -164,13 +164,20 @@ jobs:
         shell: bash
         run: |
           set -u
+          started=$SECONDS
+          last=""
           for attempt in $(seq 1 60); do
-            got="$(npm view "@sharaj379/twin@$VERSION" version 2>/dev/null || true)"
+            got="$(npm view "@sharaj379/twin@$VERSION" version 2>"$RUNNER_TEMP/npm-view.err" || true)"
+            last="stdout: ${got:-<empty>}; stderr: $(head -c 2000 "$RUNNER_TEMP/npm-view.err")"
             [ "$got" = "$VERSION" ] && break
             echo "attempt $attempt: npm doesn't serve $VERSION yet"
             sleep 15
           done
-          [ "$got" = "$VERSION" ] || { echo "::error::npm never served @sharaj379/twin@$VERSION"; exit 1; }
+          if [ "$got" != "$VERSION" ]; then
+            echo "Last npm view output: $last"
+            echo "::error::npm never served @sharaj379/twin@$VERSION after waiting $((SECONDS - started))s"
+            exit 1
+          fi
           latest="$(npm view @sharaj379/twin version)"
           echo "npm view @sharaj379/twin version: $latest"
           [ "$latest" = "$VERSION" ] || { echo "::error::latest is $latest, not $VERSION"; exit 1; }

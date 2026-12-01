@@ -37,7 +37,7 @@ export function getCommandLine(pid: number): string | undefined {
       return undefined;
     }
 
-    const result = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8", timeout: 10_000 });
+    const result = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8", windowsHide: true, timeout: 10_000 });
     const out = result.stdout?.trim();
     return out !== undefined && out.length > 0 ? out : undefined;
   } catch {

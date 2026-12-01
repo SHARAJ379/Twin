@@ -79,6 +79,9 @@ shift between minor versions.
 
 ### Fixed
 
+- Every process Twin starts now asks Windows to hide its console window, and a test fails
+  if a new spawn call forgets to. (The one call that lacked it only runs on macOS and
+  Linux, so no window was ever shown.)
 - On Windows, running Twin against a Go app brought up Windows Firewall's "Do you want to
   allow public and private networks to access this app?" for every instance (control, A, B)
   on every run. Twin started Go apps with `go run .`, which links a new executable into a

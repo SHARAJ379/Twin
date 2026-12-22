@@ -26,6 +26,19 @@ fix it.**
 
 It works with apps written in **Node.js, Python, Go, Ruby and PHP**.
 
+What it does during a run:
+
+- **Runs both copies behind a round-robin proxy.** Requests alternate between copy A and
+  copy B unless a step is sent to one of them. Twin sends each check to the copy that
+  *didn't* do the write, so every switch gets tested
+  ([which copy a step goes to](docs/scenarios.md#which-copy-a-step-goes-to)).
+- **Restarts one copy mid-flow.** Add a [`restart` step](docs/scenarios.md#kind-restart)
+  to your scenario and Twin restarts that copy while the other keeps running, then checks
+  that your data is still there.
+- **Points at the line.** When Twin finds a likely cause for a failure, it reports it as
+  `file:line` with how confident it is.
+- **Writes a fix prompt** for each failure, ready to paste into an AI coding assistant.
+
 ## Install
 
 You need [Node.js](https://nodejs.org) 20 or later. The same commands work in a macOS or
